@@ -16,7 +16,7 @@
     "test:frontend": "tsx --test web/tests/*.test.ts"
   },
   "dependencies": {
-    "@fastify/static": "10.1.12",
+    "@fastify/static": "11.0.0",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "fastify": "^5.6.2",
     "qrcode": "^1.5.4",
