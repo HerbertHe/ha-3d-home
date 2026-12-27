@@ -1,0 +1,12 @@
+ha-3d-home
+
+Licensed under the GNU General Public License, version 3 only
+(SPDX identifier: GPL-3.0-only). See LICENSE for the full license.
+
+Visual style reference: JMGLink. This project uses independently authored
+code and procedural geometry; no JMGLink code, textures, or proprietary
+assets are included. It is not an official JMGLink or Home Assistant product.
+
+Third-party packages retain their respective licenses. Dependency versions
+are listed in package-lock.json; installed packages include their own
+license notices. OCI releases include a generated software bill of materials.

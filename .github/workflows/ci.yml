@@ -1,0 +1,102 @@
+name: CI
+'on':
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Type check, tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  container:
+    name: Container smoke and vulnerability scan (${{ matrix.arch }})
+    needs: node
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js 24 for smoke test
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build test image (GitHub runner only)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          tags: ha-3d-home:ci
+          load: true
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=ha-3d-home-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=ha-3d-home-${{ matrix.arch }}
+      - name: Smoke test without Home Assistant
+        shell: bash
+        env:
+          PLATFORM: linux/${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export CONTROLLER_PASSWORD="$(openssl rand -hex 24)"
+          export VIEWER_PASSWORD="$(openssl rand -hex 24)"
+          export MCP_TOKEN="$(openssl rand -hex 32)"
+          export SMOKE_URL=http://127.0.0.1:8099
+          export PUBLIC_BASE_URL="$SMOKE_URL"
+          cleanup() {
+            docker logs ha3d-smoke 2>/dev/null || true
+            docker rm -f ha3d-smoke 2>/dev/null || true
+            docker volume rm ha3d-smoke-data 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          docker run -d --name ha3d-smoke --platform "$PLATFORM" --init \
+            --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --mount source=ha3d-smoke-data,target=/data \
+            -e ADMIN_PASSWORD -e CONTROLLER_PASSWORD -e VIEWER_PASSWORD -e MCP_TOKEN -e PUBLIC_BASE_URL \
+            -p 127.0.0.1:8099:8099 ha-3d-home:ci
+          test "$(docker exec ha3d-smoke id -u)" = 1000
+          node .github/scripts/smoke.mjs
+      - name: Scan for fixable high and critical CVEs
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ha-3d-home:ci
+          format: table
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          timeout: 15m

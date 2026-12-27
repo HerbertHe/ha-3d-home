@@ -1,0 +1,30 @@
+services:
+  ha-3d-home:
+    image: ${HA_3D_HOME_IMAGE:?Set HA_3D_HOME_IMAGE to the released Docker Hub image and tag}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${HA_3D_HOME_BIND:-127.0.0.1}:${HA_3D_HOME_PORT:-8099}:8099"
+    environment:
+      PORT: "8099"
+      DATA_PATH: /data/home.db
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CONTROLLER_PASSWORD: ${CONTROLLER_PASSWORD:-}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:-}
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+    volumes:
+      - home_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+volumes:
+  home_data:
