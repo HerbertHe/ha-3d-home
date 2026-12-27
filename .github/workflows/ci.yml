@@ -63,30 +63,44 @@ jobs:
           sbom: false
           cache-from: type=gha,scope=ha-3d-home-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=ha-3d-home-${{ matrix.arch }}
-      - name: Smoke test without Home Assistant
+      - name: Install locked test fixture dependencies on runner
+        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Smoke test against synthetic Home Assistant
         shell: bash
         env:
           PLATFORM: linux/${{ matrix.arch }}
         run: |
           set -euo pipefail
-          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
-          export CONTROLLER_PASSWORD="$(openssl rand -hex 24)"
-          export VIEWER_PASSWORD="$(openssl rand -hex 24)"
           export MCP_TOKEN="$(openssl rand -hex 32)"
+          export HA_TOKEN=runtime-token
           export SMOKE_URL=http://127.0.0.1:8099
           export PUBLIC_BASE_URL="$SMOKE_URL"
+          fixture_dir="$(mktemp -d)"
+          fixture_pid=""
           cleanup() {
             docker logs ha3d-smoke 2>/dev/null || true
             docker rm -f ha3d-smoke 2>/dev/null || true
             docker volume rm ha3d-smoke-data 2>/dev/null || true
+            if [ -n "$fixture_pid" ]; then kill "$fixture_pid" 2>/dev/null || true; wait "$fixture_pid" 2>/dev/null || true; fi
+            rm -rf "$fixture_dir"
           }
           trap cleanup EXIT
+          node --import tsx .github/scripts/mock-ha.mjs "$fixture_dir/url" &
+          fixture_pid=$!
+          for attempt in $(seq 1 30); do
+            [ -s "$fixture_dir/url" ] && break
+            kill -0 "$fixture_pid"
+            sleep 1
+          done
+          export HA_URL="$(cat "$fixture_dir/url")"
+          export HA_PUBLIC_URL="$HA_URL"
+          # Both services use the Linux runner's loopback only; no real HA or external network.
           docker run -d --name ha3d-smoke --platform "$PLATFORM" --init \
-            --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --network host --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             --cap-drop ALL --security-opt no-new-privileges \
             --mount source=ha3d-smoke-data,target=/data \
-            -e ADMIN_PASSWORD -e CONTROLLER_PASSWORD -e VIEWER_PASSWORD -e MCP_TOKEN -e PUBLIC_BASE_URL \
-            -p 127.0.0.1:8099:8099 ha-3d-home:ci
+            -e HOST=127.0.0.1 -e HA_URL -e HA_PUBLIC_URL -e HA_TOKEN -e MCP_TOKEN -e PUBLIC_BASE_URL \
+            ha-3d-home:ci
           test "$(docker exec ha3d-smoke id -u)" = 1000
           docker exec ha3d-smoke sh -ec '! command -v npm && ! command -v yarn && test ! -e /usr/local/lib/node_modules/npm'
           node .github/scripts/smoke.mjs

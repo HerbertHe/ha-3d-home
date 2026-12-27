@@ -8,31 +8,45 @@ A standalone browser-based 3D home layout editor and Home Assistant control surf
 
 - A metre-based project model for floors, rooms, walls, openings, furniture, materials and HA entity bindings; rendered in WebGL.
 - Immersive full-screen home view, translucent walls, five control modes and floating plan editor tools. Weather and forecasts use real, published-bound Home Assistant entities only.
-- The administrator edits a draft at `/editor`, validates it and publishes a snapshot. The family view at `/home` cannot alter the published geometry. Controllers can operate supported published bindings; viewers are read-only.
+- The administrator edits a draft at `/editor`, validates it and publishes a snapshot. The family view at `/home` cannot alter the published geometry. Anonymous visitors can operate supported published bindings, without any access to drafts or the entity catalog. Editing and publishing require a Home Assistant administrator authenticated through HA’s own OAuth login.
 - Home Assistant integration reads areas and entities, subscribes to state updates, and sends allowlisted actions only for entities bound in the published geometry.
 - The authenticated MCP endpoint supports draft modelling, validation, preview and publication review requests, not actual publication or live device control.
-- Editing also works offline if no HA connection is configured. State/control requires a connected HA instance.
+- Without Home Assistant, editor login and live control are unavailable; an independently authenticated MCP client can still model a draft offline.
 - One nonroot container, with SQLite data in a persistent volume. HA credentials remain on the server.
+
+## Screenshots
+
+Actual application rendering using synthetic floor plans and mock HA entities, not real household data.
+
+### Home control panel
+
+![Home control panel example](screenshots/home-desktop.webp)
+
+### Floor plan editor
+
+![2D floor plan editor example](screenshots/editor-2d.webp)
+
+### Mobile control panel
+
+<img src="screenshots/mobile.webp" width="280" alt="Mobile control panel example">
 
 ## Install a released Docker image
 
-Copy the repository's `compose.yaml` to a private deployment directory and create a private `.env` file. Replace the image namespace with the actual release's Docker Hub namespace; an image is only available after the release workflow succeeds.
+Copy the repository's `compose.yaml` to a private deployment directory and create a private `.env` file. The intended Docker Hub image is `herberthe0229/ha-3d-home:0.1.0`; an image is only available after the release workflow succeeds.
 
 ~~~dotenv
-HA_3D_HOME_IMAGE=your-dockerhub-namespace/ha-3d-home:0.1.0
+HA_3D_HOME_IMAGE=herberthe0229/ha-3d-home:0.1.0
 HA_3D_HOME_BIND=127.0.0.1
 HA_3D_HOME_PORT=8099
-ADMIN_PASSWORD=
-CONTROLLER_PASSWORD=
-VIEWER_PASSWORD=
 HA_URL=
+HA_PUBLIC_URL=
 HA_TOKEN=
 MCP_TOKEN=
-PUBLIC_BASE_URL=
+PUBLIC_BASE_URL=http://127.0.0.1:8099
 SECURE_COOKIE=false
 ~~~
 
-Set a random administrator password of at least 12 characters. For family access, optionally set separate controller (device control) and viewer (read-only) passwords, each at least 12 characters and distinct from each other and the administrator password. If both are unset, only administrators can sign in. Leave MCP_TOKEN empty to disable MCP; leave HA_URL and HA_TOKEN empty for offline operation. Keep the file private (e.g. `chmod 600 .env`).
+Configure HA_URL with the container-reachable HA origin and HA_TOKEN with a server-only HA long-lived access token. If browsers reach the same HA through a different address, configure HA_PUBLIC_URL. PUBLIC_BASE_URL must be the exact browser-reachable HTTP(S) panel origin, used for the OAuth callback and QR. Leave MCP_TOKEN empty to disable MCP. Keep the file private (e.g. `chmod 600 .env`).
 
 ~~~bash
 docker compose pull
@@ -40,7 +54,9 @@ docker compose up -d
 curl http://127.0.0.1:8099/api/health
 ~~~
 
-Open `http://127.0.0.1:8099/editor` and sign in. Draw, bind, validate and publish a project. For phone access, bind to a specific trusted LAN interface or use an HTTPS reverse proxy. Generate the QR while the editor is loaded through an address reachable from the phone. It points to `/home` and contains no credentials; visitors still sign in. Optionally set PUBLIC_BASE_URL to the phone-reachable HTTP(S) origin to make QR links independent of the browser origin. Do not expose the raw HTTP port to the public internet.
+Open `/editor` at PUBLIC_BASE_URL and sign in using Home Assistant; only an HA administrator can edit and publish. Draw, bind, validate and publish a project. For phone access, bind to a specific trusted LAN interface or use an internal HTTPS reverse proxy; update PUBLIC_BASE_URL to the phone-reachable origin. The QR points to `/home`, contains no credentials and does not require login.
+
+**Anyone who can reach the panel can see the published layout and control its supported bound entities.** Use only a trusted private network and avoid publishing sensitive controls. Never port-forward this service, expose it on the public Internet or create an unprotected public tunnel.
 
 See [Deployment](DEPLOYMENT.md) for environment variables, storage and release configuration.
 
@@ -52,13 +68,13 @@ Node.js 24+:
 npm ci
 npm test
 npm run build
-# Set ADMIN_PASSWORD securely in the process environment (12+ characters).
+# Configure HA_URL, optional HA_PUBLIC_URL and PUBLIC_BASE_URL; set HA_TOKEN securely.
 export PORT=8099
 export DATA_PATH=./data/home.db
 npm start
 ~~~
 
-Use a private test database and omit HA credentials for offline development. The process listens on all interfaces, so restrict access on a bare-metal workstation. Docker image builds, smoke tests and release publication run in GitHub Actions, not on the local workstation.
+Use a private test database and mock HA for tests. The bare-metal process binds to loopback by default; the Docker service binds inside the container but Compose publishes to host loopback by default. Docker image builds, smoke tests and release publication run in GitHub Actions, not on the local workstation.
 
 ## License
 

@@ -2,9 +2,9 @@
 
 ## Deployment boundary / 部署边界
 
-This is a self-hosted application for a trusted household LAN, not a public multi-tenant service. Use the loopback binding by default, or a specific trusted interface/firewall with an HTTPS reverse proxy. Use distinct strong administrator/controller/viewer passwords. Controllers may control devices in the published home; viewers are read-only. Share controller access only with trusted household members.
+This is a self-hosted application for a trusted household LAN, not a public multi-tenant service. Use loopback by default; if other devices need access, bind to a specific trusted interface with firewall and preferably internal HTTPS. **Anonymous network visitors can see the published layout and operate its supported bound devices.** Only Home Assistant administrators authenticated through HA's official login may edit and publish or read the entity catalog. Same-origin request checks limit cross-site control, not a visitor who already has network access. Never port-forward, expose the app to the Internet, or put it on an unrestricted guest network. Avoid publishing sensitive controls.
 
-本应用用于家庭自托管环境，不是面向公网的多租户服务。默认仅在回环地址发布端口；若需局域网访问，结合防火墙及 HTTPS 反向代理。管理员、控制者及观看者使用不同的强密码。控制者能够控制已发布绑定的真实设备，观看者完全只读；请仅向受信任的家人分享控制权限。
+本应用用于可信家庭局域网，并非公网多租户服务。默认仅回环地址访问；若要分享，需特定可信接口、防火墙及内网 HTTPS。**任何网络可达终端无需登录即可查看已发布布局并控制其支持的绑定设备。** HA 官方登录认证的管理员才能编辑、发布或读取实体目录。同源检查防范其他网站跨站控制，但不会限制本身有网络访问能力的访客。请勿公开端口或隧道、暴露公网或来宾网，不建议发布敏感控制。
 
 Protect all passwords, HA long-lived access tokens, MCP tokens, private floor plans and the SQLite database. Never put these in issues, build arguments, Git repositories, screenshots, browser JavaScript, or QR codes. A separate least-privilege HA account is recommended where available. Rotate secrets and recreate the service to invalidate in-memory sessions if credentials are compromised. Use MCP only over a trusted private connection; the token grants draft editing authority.
 
