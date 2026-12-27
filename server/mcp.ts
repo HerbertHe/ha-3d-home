@@ -5,7 +5,7 @@ import { z } from 'zod';
 import {FloorSchema,RoomSchema,WallSchema,OpeningSchema,FurnitureSchema,DeviceSchema,validateProject,type Project,type Floor} from '../shared/project.ts';import {Store} from './store.ts';import {HA} from './ha.ts';
 import type {FastifyInstance} from 'fastify';
 const collection=z.enum(['rooms','walls','openings','furniture','devices']);
-const operation=z.object({kind:z.enum(['upsert','remove']),floorId:z.string(),collection,object:z.record(z.unknown()).optional(),id:z.string().optional()});
+const operation=z.object({kind:z.enum(['upsert','remove']),floorId:z.string(),collection,object:z.record(z.string(),z.unknown()).optional(),id:z.string().optional()});
 const schemas={rooms:RoomSchema,walls:WallSchema,openings:OpeningSchema,furniture:FurnitureSchema,devices:DeviceSchema};
 export function applyOperations(project:Project,operations:z.infer<typeof operation>[]):Project{
  const p=structuredClone(project);

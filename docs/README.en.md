@@ -7,6 +7,7 @@ A standalone browser-based 3D home layout editor and Home Assistant control surf
 ## Overview
 
 - A metre-based project model for floors, rooms, walls, openings, furniture, materials and HA entity bindings; rendered in WebGL.
+- Immersive full-screen home view, translucent walls, five control modes and floating plan editor tools. Weather and forecasts use real, published-bound Home Assistant entities only.
 - The administrator edits a draft at `/editor`, validates it and publishes a snapshot. The family view at `/home` cannot alter the published geometry. Controllers can operate supported published bindings; viewers are read-only.
 - Home Assistant integration reads areas and entities, subscribes to state updates, and sends allowlisted actions only for entities bound in the published geometry.
 - The authenticated MCP endpoint supports draft modelling, validation, preview and publication review requests, not actual publication or live device control.

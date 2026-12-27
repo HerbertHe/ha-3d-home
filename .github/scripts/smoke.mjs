@@ -24,7 +24,13 @@ for (const path of ['/home', '/editor']) {
   const res = await req(path);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') ?? '', /text\/html/i);
-  assert.match(await res.text(), /<html/i);
+  const html = await res.text();
+  assert.match(html, /<html/i);
+  for (const asset of html.matchAll(/(?:src|href)=['"](\/assets\/[^'"]+)['"]/g)) {
+    const body = await req(asset[1]);
+    assert.equal(body.status, 200, 'built asset must be served: ' + asset[1]);
+    assert.doesNotMatch(body.headers.get('content-type') ?? '', /text\/html/i, 'asset must not resolve to the SPA fallback');
+  }
 }
 assert.equal((await req('/api/project')).status, 401);
 assert.equal((await req('/api/home')).status, 401);

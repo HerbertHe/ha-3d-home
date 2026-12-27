@@ -18,6 +18,7 @@ The API is same-origin; browser authorisation uses an HttpOnly session cookie. S
 | GET /api/home | Signed-in | Published snapshot; project may be null before first publish / 已发布快照 |
 | GET /api/catalog | Admin | HA areas and entity catalog / HA 区域及设备实体目录 |
 | GET /api/states | Signed-in | HA connection and state snapshot; controller/viewer limited to published bound entities / 状态快照 |
+| GET /api/weather?entity_id=weather.example | Signed-in; published weather binding required for all roles | Up to seven daily forecasts, only date, temperature, low, condition and precipitation probability when available; offline returns an empty list / 实际天气预报（不补造数据） |
 | GET /api/events | Signed-in | SSE events; state and published notices, session lifetime respected / 实时状态及发布事件 |
 | POST /api/control | Admin or controller | {entityId, action, data}; published bound entity plus service allowlist / 设备控制 |
 | POST /mcp | MCP bearer token | Streamable HTTP MCP, not cookie auth / MCP 端点 |

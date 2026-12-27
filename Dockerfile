@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-FROM node:24-bookworm-slim AS build
+# Base manifest digest verified in both amd64 and arm64 CI builds.
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -10,16 +11,29 @@ COPY web ./web
 COPY tests ./tests
 RUN npm run build
 
-FROM node:24-bookworm-slim AS runtime
+# Install the production dependency tree for each target architecture in a build-only stage.
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS production-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
 ENV NODE_ENV=production \
     PORT=8099 \
     DATA_PATH=/data/home.db
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund \
-    && npm cache clean --force \
+# The service starts node directly. Do not ship unused package managers or npm's
+# bundled dependency tree (including node-tar); keep app dependencies intact.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v* \
+    && test ! -e /usr/local/lib/node_modules/npm \
+    && ! command -v npm \
+    && ! command -v yarn \
     && mkdir -p /data \
     && chown node:node /data
+COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist/web ./dist/web
 COPY --from=build /app/server ./server
 COPY --from=build /app/shared ./shared

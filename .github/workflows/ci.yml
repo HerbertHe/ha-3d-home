@@ -88,15 +88,36 @@ jobs:
             -e ADMIN_PASSWORD -e CONTROLLER_PASSWORD -e VIEWER_PASSWORD -e MCP_TOKEN -e PUBLIC_BASE_URL \
             -p 127.0.0.1:8099:8099 ha-3d-home:ci
           test "$(docker exec ha3d-smoke id -u)" = 1000
+          docker exec ha3d-smoke sh -ec '! command -v npm && ! command -v yarn && test ! -e /usr/local/lib/node_modules/npm'
           node .github/scripts/smoke.mjs
       - name: Scan for fixable high and critical CVEs
+        id: scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: ha-3d-home:ci
-          format: table
+          format: json
+          output: trivy-report.json
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
           timeout: 15m
+
+      - name: Show scanner findings
+        if: ${{ always() && steps.scan.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          if [ -s trivy-report.json ]; then
+            jq -r '.Results[]? as $result | $result.Vulnerabilities[]? | [$result.Target, .VulnerabilityID, .PkgName, .Severity, .InstalledVersion, .FixedVersion] | @tsv' trivy-report.json
+          else
+            echo "Scanner did not produce a JSON report."
+          fi
+      - name: Retain structured vulnerability report
+        if: ${{ always() && steps.scan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-${{ matrix.arch }}
+          path: trivy-report.json
+          if-no-files-found: error
+          retention-days: 14
