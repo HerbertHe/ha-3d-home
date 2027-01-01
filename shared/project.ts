@@ -1,7 +1,7 @@
 import { z } from 'zod';
 const id=z.string().min(1).max(128), text=z.string().max(256), num=z.number().finite().min(-10000).max(10000), pos=num.positive(), vec2=z.tuple([num,num]), vec3=z.tuple([num,num,num]);
 const shade=z.object({entityIds:z.array(id).max(100),aggregation:z.enum(['latest','average','any','all']).default('latest')});
-export const RoomSchema=z.object({id,name:text,polygon:z.array(vec2).min(3).max(500),haAreaId:id.or(z.literal('')).optional(),floorMaterialId:id.optional(),bindings:z.object({shade:z.object({curtain:shade.optional(),blind:shade.optional()}).optional()}).optional()});
+export const RoomSchema=z.object({id,name:text,polygon:z.array(vec2).min(3).max(500),haAreaId:id.or(z.literal('')).optional(),floorMaterialId:id.optional(),bindings:z.object({controls:z.array(z.object({entityId:id,name:text.optional()})).max(100).optional(),shade:z.object({curtain:shade.optional(),blind:shade.optional()}).optional()}).optional()});
 export const WallSchema=z.object({id,start:vec2,end:vec2,height:pos,thickness:pos,materialId:id,transparent:z.boolean().optional(),virtual:z.boolean().optional()});
 export const OpeningSchema=z.object({id,wallId:id,type:z.enum(['door','window','passage']),offset:num,width:pos,height:pos,bottom:num.min(0),hinge:z.enum(['start','end']).default('start'),swing:z.enum(['inward','outward']).default('inward'),doorStyle:z.string().max(40).default('single'),hasLeaf:z.boolean().default(true),windowOpening:z.string().max(40).default('sliding'),windowStyle:z.string().max(40).default('standard'),roomId:id.optional(),materialId:id.optional(),entityId:id.optional()});
 export const FurnitureSchema=z.object({id,floorId:id,roomId:id,kind:id,position:vec2,rotation:num,width:pos,depth:pos,height:pos,elevation:num.min(0).optional(),materialId:id.optional(),color:z.string().regex(/^#[\da-fA-F]{6}$/).optional(),name:text.optional(),style:id.optional()});
@@ -28,4 +28,4 @@ for(const f of project.floors){add(f);const rooms=new Map(f.rooms.map(r=>[r.id,r
 }
 return {valid:errors.length===0,errors,warnings,project};
 }
-export function boundEntities(p:Project):Set<string>{return new Set(p.floors.flatMap(f=>[...f.devices.map(d=>d.entityId),...f.openings.flatMap(o=>o.entityId?[o.entityId]:[]),...f.rooms.flatMap(r=>Object.values(r.bindings?.shade??{}).flatMap(s=>s?.entityIds??[]))]).concat(p.dashboardWidgets.map(w=>w.entityId)))}
+export function boundEntities(p:Project):Set<string>{return new Set(p.floors.flatMap(f=>[...f.devices.map(d=>d.entityId),...f.openings.flatMap(o=>o.entityId?[o.entityId]:[]),...f.rooms.flatMap(r=>[...(r.bindings?.controls??[]).map(x=>x.entityId),...Object.values(r.bindings?.shade??{}).flatMap(s=>s?.entityIds??[])])]).concat(p.dashboardWidgets.map(w=>w.entityId)))}

@@ -1,6 +1,6 @@
 export type { Project, Floor, Room, Wall, Opening, Furniture, Device } from '../../shared/project.ts';
 export interface HAState {entity_id?:string;state:string;attributes?:Record<string,unknown>;last_changed?:string}
-export interface CatalogEntity {entity_id:string;name?:string;friendly_name?:string;area_id?:string;domain?:string;state?:string;attributes?:Record<string,unknown>}
+export interface CatalogEntity {entity_id:string;name?:string;friendly_name?:string;area_id?:string|null;domain?:string;state?:string;disabled_by?:string|null;hidden_by?:string|null;entity_category?:string|null;device_class?:string|null;attributes?:Record<string,unknown>}
 export interface Area {area_id:string;name:string}
 export interface ProjectResult {project:import('../../shared/project.ts').Project;revision:number;publishedRevision:number|null}
 export interface StateResult {states:Record<string, HAState>|HAState[];connected:boolean}

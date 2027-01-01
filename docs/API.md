@@ -19,7 +19,7 @@ The API is same-origin; editor authorisation uses an HttpOnly administrator sess
 | GET /api/home | Public | Published snapshot; project may be null before first publish / 已发布快照 |
 | GET /api/catalog | Admin | HA areas and entity catalog / HA 区域及设备实体目录 |
 | GET /api/states | Public | HA connection and sanitized state snapshot; limited to published bound entities / 状态快照 |
-| GET /api/weather?entity_id=weather.example | Public; published weather binding required | Up to seven daily forecasts, only date, temperature, low, condition and precipitation probability when available; offline returns an empty list / 实际天气预报（不补造数据） |
+| GET /api/weather?entity_id=weather.example&type=daily | Public; published weather binding required | Choose daily (up to seven days; default) or hourly (up to 24 hours); only date, temperature, optional low, condition and precipitation probability when available; offline returns an empty list / 实际天气预报（不补造数据） |
 | GET /api/events | Public | SSE events; sanitized published state and published revision notices / 实时状态及发布事件 |
 | POST /api/control | Public, same-origin | {entityId, action, data}; published bound entity plus service allowlist / 设备控制 |
 | POST /mcp | MCP bearer token | Streamable HTTP MCP, not cookie auth / MCP 端点 |
@@ -35,15 +35,16 @@ For the complete types and validation, see [shared/project.ts](../shared/project
 - Coordinate unit: metres; floor plan positions are [x,z], 3D positions are [x,y,z].
 - Furniture rotation is in radians; positive dimensions measured in metres.
 - Each floor holds rooms, walls, openings, furniture and bound devices. Openings refer to an existing wall; offset is centre distance along that wall.
+- Optional room bindings.controls hold explicitly chosen non-geometric room control entities. The dashboardWidgets list holds explicitly published weather, scene and environment/shortcut bindings.
 - IDs must be stable and unique. References must identify existing floor, room, wall and material records as required.
 - A valid draft revision does not alter the published snapshot until an explicit administrator publication.
 - The data model validates geometry and references; manual review is still necessary for physical accuracy and safety.
 
 ## Control boundary / 控制边界
 
-Domains/action sets are defined in [server/ha.ts](../server/ha.ts). The control endpoint rejects invalid request origins, unbound entities, disallowed service names and never honours a client-supplied entity_id override. Service data are restricted by per-domain field allowlists. Supported domains include light, switch, cover, climate, fan, media_player, scene, button, vacuum and humidifier as represented by the backend allowlist. Individual UI controls and valid attributes depend on the entity's capabilities and current state. No generic arbitrary service-call endpoint is available.
+Domains/action sets are defined in [server/ha.ts](../server/ha.ts). The control endpoint rejects invalid request origins, unbound entities, disallowed service names and never honours a client-supplied entity_id override. Service data are validated per action: unsupported fields, missing required inputs, out-of-range values, unsupported capabilities and choices are rejected. Unavailable devices return 409; disconnected HA returns 503. Sensitive garage/door/gate/damper cover types cannot be controlled from the public panel. Supported domains include light, switch, cover, climate, fan, media_player, scene, button, vacuum and humidifier as represented by the backend allowlist. Individual UI controls and valid attributes depend on the entity's capabilities and current state. No generic arbitrary service-call endpoint is available.
 
-控制范围以 server/ha.ts 的服务白名单为准；控制请求须同源，禁止控制未发布绑定的实体，禁止通过 data 覆盖目标 entity_id，不提供任意 HA Service 调用代理。UI 能力依赖具体实体支持的操作。仅在用户明确发出控制时调用真实设备。
+控制范围以 server/ha.ts 的服务白名单为准；控制请求须同源，禁止控制未发布绑定的实体，不允许额外参数或通过 data 覆盖目标 entity_id；按具体操作检查必需字段、数值范围、能力与可选模式。设备不可用返回 409，HA 未连接返回 503。车库门、大门等敏感 cover 类型不能由公开面板控制。不提供任意 HA Service 调用代理。UI 能力依赖具体实体支持的操作。仅在用户明确发出控制时调用真实设备。
 
 Anonymous visitors on a reachable network can use these allowed controls; this is not a public service. See [Security](../SECURITY.md). The Origin header prevents a different website from triggering browser requests, but does not authenticate a network client.
 

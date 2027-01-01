@@ -36,7 +36,8 @@ test('Mock HA public controller: published allowlist, private states and CSRF bo
  const payload={entityId:'light.example',action:'turn_on',data:{brightness_pct:40,entity_id:'light.other',domain:'switch'}};
  assert.equal((await app.inject({method:'POST',url:'/api/control',headers:{origin:'http://evil.example'},payload})).statusCode,403);
  assert.equal((await app.inject({method:'POST',url:'/api/control',payload})).statusCode,403);
- const control=await app.inject({method:'POST',url:'/api/control',headers:{origin:ORIGIN},payload});assert.equal(control.statusCode,200);assert.deepEqual(mock.calls[0].service_data,{brightness_pct:40,entity_id:'light.example'});
+ assert.equal((await app.inject({method:'POST',url:'/api/control',headers:{origin:ORIGIN},payload})).statusCode,400);
+ const validPayload={entityId:'light.example',action:'turn_on',data:{brightness_pct:40}};const control=await app.inject({method:'POST',url:'/api/control',headers:{origin:ORIGIN},payload:validPayload});assert.equal(control.statusCode,200);assert.deepEqual(mock.calls[0].service_data,{brightness_pct:40,entity_id:'light.example'});
  for(const body of [{entityId:'switch.other',action:'turn_on'},{entityId:'light.example,light.other',action:'turn_on'},{entityId:'lock.example',action:'unlock'}])assert.equal((await app.inject({method:'POST',url:'/api/control',headers:{origin:ORIGIN},payload:body})).statusCode,403);
  assert.equal((await app.inject({method:'POST',url:'/api/control',headers:{origin:ORIGIN},payload:{entityId:'light.example',action:'unapproved_command'}})).statusCode,400);assert.equal(mock.calls.length,1);
  }finally{await app.close();await mock.close()}

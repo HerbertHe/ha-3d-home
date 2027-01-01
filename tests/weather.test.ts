@@ -15,3 +15,16 @@ test('Weather endpoint: HA runtime disconnected returns empty forecast',async()=
  const mock=await startMockHA();const {app}=await createApp({dataPath:':memory:',haUrl:mock.url,publicBaseUrl:ORIGIN});
  try{const admin=await login(app);const headers={cookie:admin.cookie,origin:ORIGIN};await app.inject({method:'PUT',url:'/api/project',headers,payload:{project:sample(),expectedRevision:0}});await app.inject({method:'POST',url:'/api/publish',headers,payload:{expectedRevision:1}});assert.deepEqual((await app.inject({url:'/api/weather?entity_id=weather.synthetic'})).json(),{forecast:[]});}finally{await app.close();await mock.close()}
 });
+test('Hourly forecast is real, bounded separately from daily, published-only and type validated',async()=>{
+ const mock=await startMockHA({states:[{entity_id:'weather.synthetic',state:'sunny',attributes:{temperature:15,temperature_unit:'°C'}}],result:m=>m.type==='call_service'?{response:{'weather.synthetic':{forecast:Array.from({length:30},(_,i)=>({datetime:new Date(Date.UTC(2027,0,1,i)).toISOString(),temperature:15+i/10,private:'omit'}))}}}:undefined});
+ const {app,ha}=await createApp({dataPath:':memory:',haUrl:mock.url,haToken:'runtime-token',publicBaseUrl:ORIGIN});
+ try{for(let i=0;i<100&&!ha.snapshot().states.length;i++)await new Promise(r=>setTimeout(r,10));const admin=await login(app),headers={cookie:admin.cookie,origin:ORIGIN};await app.inject({method:'PUT',url:'/api/project',headers,payload:{project:sample(),expectedRevision:0}});await app.inject({method:'POST',url:'/api/publish',headers,payload:{expectedRevision:1}});
+ const path='/api/weather?entity_id=weather.synthetic';
+ assert.equal((await app.inject({url:path+'&type=unknown'})).statusCode,400);
+ assert.equal((await app.inject({url:path})).json().forecast.length,7);
+ const hourly=(await app.inject({url:path+'&type=hourly'}));assert.equal(hourly.statusCode,200);assert.equal(hourly.json().forecast.length,24);assert.doesNotMatch(hourly.body,/private|omit/);
+ assert.equal(mock.calls.length,2);assert.deepEqual(mock.calls.map(c=>c.service_data.type),['daily','hourly']);
+ await app.inject({url:path+'&type=hourly'});assert.equal(mock.calls.length,2);
+ assert.equal((await app.inject({url:'/api/weather?entity_id=weather.private&type=hourly'})).statusCode,403);
+ }finally{await app.close();await mock.close()}
+});

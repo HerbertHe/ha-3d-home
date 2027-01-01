@@ -20,7 +20,7 @@ export function roomLabelPoint(room:Room,floor:Floor):Point {
  for(const p of candidates){
   if(![p,[p[0]-hw,p[1]-.24],[p[0]+hw,p[1]-.24],[p[0]-hw,p[1]+hh],[p[0]+hw,p[1]+hh]].every(q=>inside(q as Point,room.polygon)))continue;
   let penalty=0;
-  for(const f of furniture){const a=f.rotation*Math.PI/180,dx=p[0]-f.position[0],dy=p[1]-f.position[1],x=Math.cos(a)*dx+Math.sin(a)*dy,y=-Math.sin(a)*dx+Math.cos(a)*dy;if(Math.abs(x)<f.width/2+hw+.08&&Math.abs(y)<f.depth/2+hh+.12)penalty+=12}
+  for(const f of furniture){const a=f.rotation,dx=p[0]-f.position[0],dy=p[1]-f.position[1],x=Math.cos(a)*dx+Math.sin(a)*dy,y=-Math.sin(a)*dx+Math.cos(a)*dy;if(Math.abs(x)<f.width/2+hw+.08&&Math.abs(y)<f.depth/2+hh+.12)penalty+=12}
   for(const d of devices)if(Math.abs(p[0]-d.position[0])<hw+.24&&Math.abs(p[1]-d.position[2])<hh+.24)penalty+=20;
   const score=-penalty-len(p,c);if(score>bestScore){best=p;bestScore=score}
  }
