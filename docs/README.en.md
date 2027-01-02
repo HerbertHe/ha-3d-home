@@ -21,21 +21,6 @@ A standalone browser-based 3D home layout editor and Home Assistant control surf
 - Capability-aware controls include light RGB/brightness/temperature, cover travel and tilt, climate setpoint and mode, fans, media sources and volume, humidifiers and vacuums. Sensitive access devices remain read-only.
 - Transparent/low walls, floor selection, modes, quality and view reset; the home menu links to the HA-admin-authenticated editor. Existing project coordinates and publication boundaries are preserved.
 
-## Feature comparison checklist
-
-This checklist compares the documented behaviors of the [public JMGLink README](https://github.com/freedomTT/JMGLink-ha-3d-home) with an independent implementation, not a claim of exact equivalence.
-
-| Reference behavior / requirement | Current implementation |
-| --- | --- |
-| Draw floors, walls, rooms and openings; place furniture and devices | 2D editor and 3D preview, dimensions, rotation and scale. Consistent geometry for door swing, openings and wall joins. |
-| Bind/control HA entities; several models for a single switch; colored lights | 15 procedural device styles and explicit model selection; no invented device positions. Multiple models may share an entity. Capability-aware light RGB/brightness/temperature, cover travel/tilt, climate, fans, TV and other controls; access/security devices remain read-only. |
-| Weather forecasts, custom data cards, scenes | Explicit dashboard and room selection of weather, environment, shortcut and scene entities; default weather, current and daily/hourly forecasts. Confirmed scene actions. Binding names supported; arbitrary formulas and card plugins are not implemented. |
-| Home view, floor switching, standalone Docker | Persistent standalone deployment, household control view, floor/mode selection, transparent/low walls, rotation, view reset and quality. |
-| Mobile access, publishing, editor permissions | QR contains the household URL only. Drafts and publication are separate. HA admin authorization required to edit; anyone on the trusted LAN can control the published allowed bindings. MCP may assist draft modeling but cannot publish or operate devices directly. |
-| HAOS add-on Ingress, branded rendering presets and experimental voice assistant | Different scope: standalone Docker, original visual styling, no branded assets or cartoon/cream preset cloning; voice assistant not included. |
-
-Functions depend on real HA capabilities and explicitly published data; nonexistent weather metrics and scenes are not fabricated. Updates do not automatically bind entities or change existing publication permissions.
-
 ## Screenshots
 
 Actual application rendering using synthetic floor plans and mock HA entities, not real household data.
